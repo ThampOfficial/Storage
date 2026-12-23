@@ -118,7 +118,15 @@ header.top>.btn:hover{opacity:.7;background:none}
 .unit .code span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .unit .code small{font-size:11px;font-weight:600;background:color-mix(in srgb,currentColor 14%,transparent);border-radius:999px;padding:0 6px;line-height:16px}
 .unit .code small:empty{display:none}
-.unit .chips{display:flex;flex-wrap:wrap;gap:3px;min-height:0;overflow:hidden}
+.unit .chips{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-height:0;overflow:hidden}
+.unit .chips em{font-style:normal;font-size:10px;font-weight:600;color:currentColor;opacity:.55;margin-right:1px}
+.unit .chips.on{padding-bottom:3px;margin-bottom:1px;border-bottom:1px dashed color-mix(in srgb,currentColor 25%,transparent)}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.seg label{flex:1;margin:0;padding:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:8px 10px;border-radius:7px;font-size:15px;font-weight:500;color:var(--fg);cursor:pointer}
+.seg input:checked+span{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent)}
 .chip{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface);color:var(--fg);cursor:pointer;box-shadow:0 0 0 .5px var(--line-soft)}
 .unit.sel .body{outline:2.5px solid var(--accent);outline-offset:1px}
 .chip.sel{background:var(--accent);color:#fff;box-shadow:none}
@@ -271,6 +279,9 @@ const itemsIn=id=>[...S.items.entries()].filter(([,i])=>i.unitId===id).sort((a,b
 function descendants(id,acc=[],seen=new Set()){for(const [cid] of childrenOf(id)){if(seen.has(cid))continue;seen.add(cid);acc.push(cid);descendants(cid,acc,seen)}return acc}
 function countDeep(id){let n=itemsIn(id).length;for(const cid of descendants(id))n+=itemsIn(cid).length;return n}
 function unitPath(id){const u=S.units.get(id);if(!u)return[];const out=[];const r=S.rooms.get(roomOf(u));if(r)out.push(r.name);for(const a of ancestors(id))out.push(S.units.get(a).code);out.push(u.code);return out}
+const isOn=u=>!!u&&u.place==='on'&&!!u.parentId;
+function unitPathL(id){const u=S.units.get(id);if(!u)return[];const out=[];const r=S.rooms.get(roomOf(u));if(r)out.push(r.name);for(const a of [...ancestors(id),id]){const x=S.units.get(a);out.push(x.code+(isOn(x)?' (วางบน)':''))}return out}
+function kidsSection(list,title){if(!list.length)return'';return `<div><h3>${title} (${list.length})</h3><div class="list">${list.map(([cid,c])=>{const gk=childrenOf(cid).length;return `<div class="row click" tabindex="0" data-pick="${cid}"><span class="loc">${esc(c.code)}</span><div class="main"><div class="name">${esc(itemsIn(cid).slice(0,3).map(([,i])=>i.name).join(', ')||(gk?gk+' จุดเก็บข้างใน':'ว่าง'))}${itemsIn(cid).length>3?' …':''}</div><div class="sub">${esc(KINDS[c.kind]||'')}${gk?` · มี ${gk} จุดเก็บต่อ`:''}</div></div><span class="qty">${countDeep(cid)} รายการ</span><span class="chev" aria-hidden="true">›</span></div>`}).join('')}</div></div>`}
 const subtreeHit=(id,m)=>m&&(m.units.has(id)||descendants(id).some(c=>m.units.has(c)));
 function cellRef(u){if(u.parentId&&S.units.has(u.parentId))return null;const a=colName(u.x)+(u.y+1),b=colName(u.x+u.w-1)+(u.y+u.h);return a===b?a:a+'–'+b}
 
@@ -382,8 +393,7 @@ function renderRoom(){
     const kids=childrenOf(id);
     const hit=m&&(m.units.has(id)), dim=m&&!hit&&!subtreeHit(id,m);
     blocks+=`<div class="unit k-${u.kind||'box'}${S.sel===id?' sel':''}${hit?' hit':''}${dim?' dim':''}" tabindex="0" role="button" aria-label="${esc(KINDS[u.kind]||'')} ${esc(u.code)}" data-unit="${id}" data-x="${x}" data-y="${y}" data-w="${w}" data-h="${h}" style="left:${x/cols*100}%;top:${y/rows*100}%;width:${w/cols*100}%;height:${h/rows*100}%">
-      <div class="body"><div class="code"><span>${esc(u.code)}</span><small>${countDeep(id)||''}</small></div>
-      ${kids.length?`<div class="chips">${kids.map(([cid,c])=>`<span class="chip${S.sel===cid?' sel':''}${subtreeHit(cid,m)?' hit':''}" role="button" tabindex="0" data-chip="${cid}">${esc(c.code)}${childrenOf(cid).length?' ›':''}</span>`).join('')}</div>`:''}
+      <div class="body">${(()=>{const ch=l=>l.map(([cid,c])=>`<span class="chip${S.sel===cid?' sel':''}${subtreeHit(cid,m)?' hit':''}" role="button" tabindex="0" data-chip="${cid}">${esc(c.code)}${childrenOf(cid).length?' ›':''}</span>`).join('');const on=kids.filter(([,c])=>isOn(c)),inn=kids.filter(([,c])=>!isOn(c));return `${on.length?`<div class="chips on"><em>บน</em>${ch(on)}</div>`:''}<div class="code"><span>${esc(u.code)}</span><small>${countDeep(id)||''}</small></div>${inn.length?`<div class="chips"><em>ใน</em>${ch(inn)}</div>`:''}`})()}
       </div><span class="rz e" data-rz="e" aria-hidden="true"></span><span class="rz s" data-rz="s" aria-hidden="true"></span><span class="rz se" data-rz="se" aria-hidden="true"></span></div>`;
   }
   area.innerHTML=`
@@ -411,7 +421,7 @@ function renderPanel(){
       <div class="list">${tops.length?tops.map(([id,x])=>`<div class="row click" tabindex="0" data-pick="${id}"><span class="loc">${esc(x.code)}</span><div class="main"><div class="name">${esc(KINDS[x.kind]||'')}${childrenOf(id).length?` · ${childrenOf(id).length} จุดเก็บข้างใน`:''}</div><div class="sub">ช่อง ${cellRef(x)}${x.note?' · '+esc(x.note):''}</div></div><span class="qty">${countDeep(id)} รายการ</span></div>`).join(''):`<div class="empty">ห้องนี้ยังว่าง กด “+ ชั้นวาง / กล่อง” เพื่อเริ่ม</div>`}</div>`;
     return;
   }
-  const kids=childrenOf(S.sel),its=itemsIn(S.sel),path=unitPath(S.sel),parent=u.parentId&&S.units.get(u.parentId);
+  const kids=childrenOf(S.sel),its=itemsIn(S.sel),path=unitPathL(S.sel),parent=u.parentId&&S.units.get(u.parentId);
   const ref=cellRef(u);
   p.innerHTML=`
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
@@ -419,8 +429,8 @@ function renderPanel(){
       <button class="btn sm" data-act="close" aria-label="ปิด">✕</button></div>
     <div class="path">${path.map((s,i)=>`${i?'<span>›</span>':''}<b>${esc(s)}</b>`).join('')}${ref?`<span>· ช่อง ${ref}</span>`:''}</div>
     ${u.note?`<div class="sub" style="font-size:14px">${esc(u.note)}</div>`:''}
-    <div class="actions"><button class="btn sm" data-act="editUnit">แก้ไข / ย้ายไปที่อื่น</button><button class="btn sm" data-act="newChild">+ ใส่ของข้างใน</button>${parent?`<button class="btn sm" data-pick="${u.parentId}">ดู ${esc(parent.code)}</button>`:''}<button class="btn sm danger" data-act="delUnit">ลบ</button></div>
-    ${kids.length?`<div><h3>อยู่ข้างใน / วางบน ${esc(u.code)} (${kids.length})</h3><div class="list">${kids.map(([cid,c])=>{const gk=childrenOf(cid).length;return `<div class="row click" tabindex="0" data-pick="${cid}"><span class="loc">${esc(c.code)}</span><div class="main"><div class="name">${esc(itemsIn(cid).slice(0,3).map(([,i])=>i.name).join(', ')||(gk?gk+' จุดเก็บข้างใน':'ว่าง'))}${itemsIn(cid).length>3?' …':''}</div><div class="sub">${esc(KINDS[c.kind]||'')}${gk?` · มี ${gk} จุดเก็บข้างใน`:''}</div></div><span class="qty">${countDeep(cid)} รายการ</span><span class="chev" aria-hidden="true">›</span></div>`}).join('')}</div></div>`:''}
+    <div class="actions"><button class="btn sm" data-act="editUnit">แก้ไข / ย้ายไปที่อื่น</button><button class="btn sm" data-act="newChild">+ ใส่ข้างใน</button><button class="btn sm" data-act="newOnTop">+ วางบน</button>${parent?`<button class="btn sm" data-pick="${u.parentId}">ดู ${esc(parent.code)}</button>`:''}<button class="btn sm danger" data-act="delUnit">ลบ</button></div>
+    ${kidsSection(kids.filter(([,c])=>isOn(c)),'วางอยู่บน '+esc(u.code))}${kidsSection(kids.filter(([,c])=>!isOn(c)),'อยู่ใน '+esc(u.code))}
     <div><h3>ของใน ${esc(u.code)} (${its.length})</h3>
       <form class="quick" id="quickAdd" style="margin:8px 0"><input id="quickName" placeholder="ชื่อของ" autocomplete="off" aria-label="ชื่อของ"><input id="quickQty" class="qn" type="number" min="1" value="1" inputmode="numeric" aria-label="จำนวน"><button class="btn" type="button" data-act="newItemFull" aria-label="เพิ่มพร้อมรูป" title="เพิ่มพร้อมรูป">${CAM}</button><button class="btn yellow" type="submit">เพิ่ม</button></form>
       <div class="sub" style="font-size:12px;color:var(--muted);margin:-2px 0 6px">ถ้าชื่อซ้ำกับของที่มีอยู่ในกล่องนี้ จะบวกจำนวนเพิ่มให้</div>
@@ -435,7 +445,7 @@ function renderResults(){
   const rows=m.rows.slice(0,60);
   box.innerHTML=`<div class="head"><span>พบ ${m.rows.length} รายการ สำหรับ “${esc(S.q.trim())}”</span><button class="btn sm" data-act="clearQ">ล้างการค้นหา</button></div>
     <div class="list">${rows.length?rows.map(r=>{
-      if(r.t==='item'){const i=S.items.get(r.id);const path=unitPath(i.unitId);return `<div class="row click${(+i.qty||0)<=0?' out':''}" tabindex="0" data-pick="${i.unitId}">${photoSrc(i)?`<span class="thumb sm"><img src="${esc(photoSrc(i))}" alt="" loading="lazy"></span>`:''}<div class="main"><div class="name">${hl(i.name,m.q)} <span class="qty">×${esc(i.qty??1)}</span>${(+i.qty||0)<=0?'<span class="outtag">หมดแล้ว</span>':''}</div><div class="sub">${path.map(esc).join(' › ')}${i.note?' · '+hl(i.note,m.q):''}</div></div><span class="loc">${esc(path[path.length-1])}</span></div>`}
+      if(r.t==='item'){const i=S.items.get(r.id);const path=unitPath(i.unitId);return `<div class="row click${(+i.qty||0)<=0?' out':''}" tabindex="0" data-pick="${i.unitId}">${photoSrc(i)?`<span class="thumb sm"><img src="${esc(photoSrc(i))}" alt="" loading="lazy"></span>`:''}<div class="main"><div class="name">${hl(i.name,m.q)} <span class="qty">×${esc(i.qty??1)}</span>${(+i.qty||0)<=0?'<span class="outtag">หมดแล้ว</span>':''}</div><div class="sub">${unitPathL(i.unitId).map(esc).join(' › ')}${i.note?' · '+hl(i.note,m.q):''}</div></div><span class="loc">${esc(path[path.length-1])}</span></div>`}
       const u=S.units.get(r.id);const path=unitPath(r.id);return `<div class="row click" tabindex="0" data-pick="${r.id}"><div class="main"><div class="name">${esc(KINDS[u.kind]||'')} ${hl(u.code,m.q)}</div><div class="sub">${path.slice(0,-1).map(esc).join(' › ')}${u.note?' · '+hl(u.note,m.q):''}</div></div><span class="loc">${esc(u.code)}</span></div>`;
     }).join(''):`<div class="empty">ไม่พบ ลองคำที่สั้นลง หรือค้นด้วยรหัสกล่อง</div>`}</div>`;
 }
@@ -487,16 +497,17 @@ function freeSpot(rId,w,h,ignore){
 }
 
 function unitForm(id,preset={}){
-  const u=id?S.units.get(id):{code:'',kind:preset.parentId?'box':'rack',roomId:preset.roomId||S.room,parentId:preset.parentId||'',w:preset.parentId?1:3,h:1,note:''};
+  const u=id?S.units.get(id):{code:'',kind:preset.kind||(preset.parentId?'box':'rack'),roomId:preset.roomId||S.room,parentId:preset.parentId||'',place:preset.place||'in',w:preset.parentId?1:3,h:1,note:''};
   const curRoom=id?roomOf(u):u.roomId;
   const hasKids=false;
   const blocked=new Set(id?[id,...descendants(id)]:[]);
-  const parentOpts=rId=>`<option value="">วางบนพื้นห้อง (อยู่ในผัง)</option>`+unitTree(rId,blocked).map(([pid,d])=>{const p=S.units.get(pid);return `<option value="${pid}"${pid===(u.parentId||'')?' selected':''}>${'\u00a0\u00a0\u00a0'.repeat(d)}อยู่ใน/บน ${esc(unitPath(pid).slice(1).join(' › '))} · ${esc(KINDS[p.kind]||'')}</option>`}).join('');
+  const parentOpts=rId=>`<option value="">วางบนพื้นห้อง (อยู่ในผัง)</option>`+unitTree(rId,blocked).map(([pid,d])=>{const p=S.units.get(pid);return `<option value="${pid}"${pid===(u.parentId||'')?' selected':''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${esc(unitPathL(pid).slice(1).join(' › '))} · ${esc(KINDS[p.kind]||'')}</option>`}).join('');
   modal(`<h4>${id?'แก้ไข / ย้าย '+esc(u.code):'เพิ่มชั้นวาง / กล่อง'}</h4>
     <div class="two"><div class="field"><label for="f-code">รหัส / ชื่อ</label><input id="f-code" name="code" value="${esc(u.code)}" placeholder="เช่น 1A, R1, ตู้ C"></div>
     <div class="field"><label for="f-kind">ประเภท</label><select id="f-kind" name="kind">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}"${k===u.kind?' selected':''}>${l}</option>`).join('')}</select></div></div>
     <div class="field"><label for="f-room">อยู่ห้องไหน</label><select id="f-room" name="roomId">${roomsSorted().map(([rId,r])=>`<option value="${rId}"${rId===curRoom?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
     <div class="field"><label for="f-parent">อยู่ตรงไหน</label><select id="f-parent" name="parentId">${parentOpts(curRoom)}</select></div>
+    <div class="field" id="placeRow"><label>วางยังไง</label><div class="seg"><label><input type="radio" name="place" value="in"${u.place!=='on'?' checked':''}><span>อยู่ข้างใน</span></label><label><input type="radio" name="place" value="on"${u.place==='on'?' checked':''}><span>วางอยู่บน</span></label></div></div>
     <div class="two" id="sizeRow"><div class="field"><label for="f-w">กว้าง (ช่อง)</label><input id="f-w" name="w" type="number" min="1" max="40" value="${u.w||1}"></div><div class="field"><label for="f-h">ลึก (ช่อง)</label><input id="f-h" name="h" type="number" min="1" max="40" value="${u.h||1}"></div></div>
     <div class="field"><label for="f-unote">หมายเหตุ</label><input id="f-unote" name="note" value="${esc(u.note||'')}" placeholder="เช่น กล่องสีฟ้า ฝาใส"></div>
     ${foot()}`,
@@ -506,15 +517,15 @@ function unitForm(id,preset={}){
     const roomId=parentId?roomOf(S.units.get(parentId)):f.roomId;
     if(!roomId)return'กรุณาเลือกห้อง';
     const w=Math.max(1,+f.w||1),h=Math.max(1,+f.h||1);
-    const data={code,kind:f.kind,roomId,parentId,w,h,note:f.note.trim()};
+    const data={code,kind:f.kind,roomId,parentId,place:parentId?(f.place==='on'?'on':'in'):'',w,h,note:f.note.trim()};
     if(!parentId){const moved=!id||roomOf(u)!==roomId||(u.parentId&&!parentId);if(moved)Object.assign(data,freeSpot(roomId,w,h,id));else{data.x=u.x|0;data.y=u.y|0}}
     else{data.x=0;data.y=0}
     if(id){await safe(api.update('units',id,data),'บันทึกแล้ว');for(const cid of descendants(id)){const c=S.units.get(cid);if(c&&c.roomId!==roomId)await safe(api.update('units',cid,{roomId}))}}
     else{try{const nid=await api.add('units',data);S.room=roomId;S.sel=nid;render();toast('เพิ่ม '+code+' แล้ว')}catch(e){return'เพิ่มไม่สำเร็จ'}}
   },
   form=>{
-    const room=form.querySelector('#f-room'),par=form.querySelector('#f-parent'),size=form.querySelector('#sizeRow');
-    const sync=()=>{size.hidden=!!par.value};sync();
+    const room=form.querySelector('#f-room'),par=form.querySelector('#f-parent'),size=form.querySelector('#sizeRow'),pl=form.querySelector('#placeRow');
+    const sync=()=>{size.hidden=!!par.value;pl.hidden=!par.value};sync();
     room.addEventListener('change',()=>{par.innerHTML=parentOpts(room.value);sync()});
     par.addEventListener('change',sync);
   });
@@ -621,7 +632,8 @@ document.addEventListener('click',e=>{
   if(act==='newRoom')roomForm();
   else if(act==='editRoom')roomForm(S.room);
   else if(act==='newUnit')unitForm(null,{roomId:S.room});
-  else if(act==='newChild')unitForm(null,{parentId:S.sel,roomId:S.room});
+  else if(act==='newChild')unitForm(null,{parentId:S.sel,roomId:S.room,place:'in'});
+  else if(act==='newOnTop')unitForm(null,{parentId:S.sel,roomId:S.room,place:'on',kind:'rack'});
   else if(act==='editUnit')unitForm(S.sel);
   else if(act==='delUnit')confirmDeleteUnit(S.sel);
   else if(act==='close'){S.sel=null;render()}
@@ -695,7 +707,7 @@ function loadSample(){
   U('u1','r1','R1','rack',0,0,4,1);U('u2','r1','1A','box',0,0,1,1,'u1');U('u3','r1','2A','box',0,0,1,1,'u1');U('u4','r1','3A','box',0,0,1,1,'u1');
   U('u5','r1','R2','rack',0,2,1,4);U('u6','r1','1B','box',0,0,1,1,'u5');U('u7','r1','2B','box',0,0,1,1,'u5');
   U('u8','r1','ตู้ C','cabinet',7,0,3,2,'','ตู้เหล็กสีเทา');U('u9','r1','X1','box',5,4,2,2,'','กล่องใหญ่ ฝาใส');
-  U('u13','r1','Night Stand','cabinet',5,0,2,2,'','ตู้ข้างเตียง');U('u14','r1','Rack บนตู้','rack',0,0,1,1,'u13','วางอยู่บน Night Stand');U('u15','r1','ชั้น 1','box',0,0,1,1,'u14');U('u16','r1','ลิ้นชัก','drawer',0,0,1,1,'u13');
+  U('u13','r1','Night Stand','cabinet',5,0,2,2,'','ตู้ข้างเตียง');U('u14','r1','Rack บนตู้','rack',0,0,1,1,'u13');S.units.get('u14').place='on';U('u15','r1','ชั้น 1','box',0,0,1,1,'u14');U('u16','r1','ลิ้นชัก','drawer',0,0,1,1,'u13');
   U('u10','r2','G1','rack',0,0,5,1);U('u11','r2','1G','box',0,0,1,1,'u10');U('u12','r2','2G','bag',0,0,1,1,'u10');
   I('u2','สายชาร์จ USB-C',4);I('u2','ปลั๊กพ่วง 3 ช่อง',2);I('u3','ไฟฉาย',1,'ใส่ถ่าน AA');I('u3','ถ่าน AA',12);I('u4','ของตกแต่งคริสต์มาส',1,'ไฟประดับ + ลูกบอล');
   I('u6','เอกสารภาษี 2025',1,'แฟ้มสีน้ำเงิน');I('u7','สมุดบัญชีเก่า',3);I('u8','สว่านไฟฟ้า',1);I('u8','ชุดไขควง',1);I('u9','ผ้าห่มฤดูหนาว',2);
