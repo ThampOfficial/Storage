@@ -12,7 +12,7 @@ const PHOTO_FOLDER = 'แผนที่เก็บของ - รูป';
 
 const SHEETS = {
   rooms: ['id', 'name', 'cols', 'rows', 'order'],
-  units: ['id', 'roomId', 'parentId', 'code', 'kind', 'x', 'y', 'w', 'h', 'note', 'place', 'hgt', 'elev'],
+  units: ['id', 'roomId', 'parentId', 'code', 'kind', 'x', 'y', 'w', 'h', 'note', 'place', 'hgt', 'elev', 'finish', 'face'],
   items: ['id', 'unitId', 'name', 'qty', 'note', 'photoId', 'photoUrl', 'updatedAt']
 };
 const NUMBER_FIELDS = { cols: 1, rows: 1, order: 1, x: 1, y: 1, w: 1, h: 1, qty: 1, hgt: 1, elev: 1 };
