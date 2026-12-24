@@ -426,7 +426,7 @@ function renderRoom(){
       <div class="floor${S.edit?' editing':''}" id="floor" data-cols="${cols}" data-rows="${rows}" style="aspect-ratio:${cols}/${rows};background-size:${100/cols}% ${100/rows}%">${blocks}</div>
     </div></div>
 `}
-    <div class="hint">${S.view==='3d'?'ลากเพื่อหมุน · ถ่างนิ้วหรือเลื่อนล้อเมาส์เพื่อซูม · แตะชิ้นไหนเพื่อดูข้างใน · ชิ้นที่เลือก: ลากลูกศรฟ้าขึ้นลง = ปรับความสูง, ลากตัวมันขึ้นลง = ยกจากพื้น · ของที่ “วางบน” จะซ้อนอยู่ด้านบน ของที่ “อยู่ใน” เห็นเป็นชั้นในตู้โปร่ง':S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'}${S.view==='3d'?'':' · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง'}</div>`;
+    <div class="hint">${S.view==='3d'?'ลากเพื่อหมุน · ถ่างนิ้วหรือเลื่อนล้อเมาส์เพื่อซูม · แตะชิ้นไหนเพื่อดูข้างใน · ชิ้นที่เลือก: ลากตัวมัน = ย้ายตำแหน่ง, ลากลูกศรฟ้า = ความสูง, ลากลูกศรเขียว = ยกจากพื้น · ของที่ “วางบน” จะซ้อนอยู่ด้านบน ของที่ “อยู่ใน” เห็นเป็นชั้นในตู้โปร่ง':S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'}${S.view==='3d'?'':' · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง'}</div>`;
 }
 
 function afterRoom(){if(S.view==='3d'&&$('#scene3d'))V3.mount($('#scene3d'))}
@@ -743,7 +743,7 @@ function loadSample(){
 const V3=(()=>{
   let T=null,loading=null,renderer=null,scene=null,camera=null,canvas=null,ro=null,group=null,raf=0,roomKey=null;
   const st={theta:-0.75,phi:0.92,dist:12,tx:5,ty:0.5,tz:3};
-  let pickables=[],disposables=[],handles=[],selInfo=null,drag3=null;
+  let pickables=[],disposables=[],handles=[],selInfo=null,drag3=null,dims={cols:10,rows:6};
   const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const dark=()=>{const c=css('--surface').toLowerCase();return c&&c!=='#ffffff'&&c!=='#fff'};
   function load(){
@@ -768,7 +768,7 @@ const V3=(()=>{
   function build(){
     clear();
     const r=S.rooms.get(S.room);if(!r)return;
-    const cols=Math.max(2,r.cols|0||10),rows=Math.max(2,r.rows|0||6),dk=dark();
+    const cols=Math.max(2,r.cols|0||10),rows=Math.max(2,r.rows|0||6),dk=dark();dims={cols,rows};
     const m=matches(),chain=new Set(S.sel?[...ancestors(S.sel),S.sel]:[]);
     // floor, grid, low walls
     const fg=new T.PlaneGeometry(cols,rows),fm=new T.MeshLambertMaterial({color:dk?0x1c1c1e:0xf7f7f9});disposables.push(fg,fm);
@@ -789,7 +789,7 @@ const V3=(()=>{
       const mat=new T.MeshLambertMaterial({color:col,transparent:hollow||dim,opacity:dim?.18:hollow?(sel?.32:.16):1,depthWrite:!(hollow||dim)});
       const em=new T.LineBasicMaterial({color:sel?0x007aff:edge,transparent:dim,opacity:dim?.25:1});const eg=new T.EdgesGeometry(g);disposables.push(g,mat,em,eg);
       const mesh=new T.Mesh(g,mat);mesh.position.set(x0+w/2,y0+h/2,z0+d/2);mesh.userData={id,depth,hollow};group.add(mesh);pickables.push(mesh);
-      if(sel)selInfo={id,top:y0+h,cx:x0+w/2,cz:z0+d/2,depth};
+      if(sel)selInfo={id,top:y0+h,cx:x0+w/2,cz:z0+d/2,depth,x1:x0+w,y0,h};
       const ln=new T.LineSegments(eg,em);ln.position.copy(mesh.position);group.add(ln);
       if(showLabel){const sp=label(u.code,sel);sp.position.set(x0+w/2,y0+h+.28+(on.length?.0:0),z0+d/2);group.add(sp)}
       // inside: shelves stacked bottom-up
@@ -802,8 +802,11 @@ const V3=(()=>{
       unit(id,x,z,w,d,(+u.elev)||0,0,0,true);
     }
     if(selInfo){const cg=new T.ConeGeometry(.2,.38,24),cm=new T.MeshBasicMaterial({color:0x007aff,depthTest:false});disposables.push(cg,cm);
-      const cone=new T.Mesh(cg,cm);cone.position.set(selInfo.cx,selInfo.top+1.05,selInfo.cz);cone.renderOrder=30;cone.userData={handle:true,id:selInfo.id};group.add(cone);handles.push(cone);
-      const sg=new T.CylinderGeometry(.035,.035,.5,10);disposables.push(sg);const stem=new T.Mesh(sg,cm);stem.position.set(selInfo.cx,selInfo.top+.62,selInfo.cz);stem.renderOrder=30;stem.userData={handle:true,id:selInfo.id};group.add(stem);handles.push(stem)}
+      const cone=new T.Mesh(cg,cm);cone.position.set(selInfo.cx,selInfo.top+1.05,selInfo.cz);cone.renderOrder=30;cone.userData={handle:'hgt',id:selInfo.id};group.add(cone);handles.push(cone);
+      const sg=new T.CylinderGeometry(.035,.035,.5,10);disposables.push(sg);const stem=new T.Mesh(sg,cm);stem.position.set(selInfo.cx,selInfo.top+.62,selInfo.cz);stem.renderOrder=30;stem.userData={handle:'hgt',id:selInfo.id};group.add(stem);handles.push(stem);
+      if(selInfo.depth===0){const lm=new T.MeshBasicMaterial({color:0x34c759,depthTest:false}),g1=new T.ConeGeometry(.15,.28,20),g2=new T.ConeGeometry(.15,.28,20);disposables.push(lm,g1,g2);
+        const lx=selInfo.x1+.32,ly=selInfo.y0+Math.min(selInfo.h/2,.6);const a=new T.Mesh(g1,lm),b=new T.Mesh(g2,lm);b.rotation.z=Math.PI;a.position.set(lx,ly+.18,selInfo.cz);b.position.set(lx,ly-.18,selInfo.cz);
+        for(const m of [a,b]){m.renderOrder=30;m.userData={handle:'elev',id:selInfo.id};group.add(m);handles.push(m)}}}
     const key=S.room+':'+cols+'x'+rows;
     if(roomKey!==key){roomKey=key;st.tx=cols/2;st.tz=rows/2;st.ty=.5;st.dist=Math.max(cols,rows)*1.25+2;st.theta=-0.75;st.phi=0.92}
     scene.background=new T.Color(dk?0x1c1c1e:0xffffff);
@@ -814,15 +817,18 @@ const V3=(()=>{
     const ptrs=new Map();let moved=0,pinch=0;
     canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;drag3=null;
       if(ptrs.size===1&&S.sel){const r=ray(e);const hh=r.intersectObjects(handles,false);const u=S.units.get(S.sel);
-        if(hh.length&&u){drag3={f:'hgt',id:S.sel,start:hOf(u),y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}
-        else if(u&&!u.parentId){const bh=r.intersectObjects(pickables,false);if(bh.length&&bh[0].object.userData.id===S.sel){drag3={f:'elev',id:S.sel,start:+u.elev||0,y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}}}
+        if(hh.length&&u){const f=hh[0].object.userData.handle;drag3={f,id:S.sel,start:f==='hgt'?hOf(u):(+u.elev||0),y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}
+        else if(u&&!u.parentId){const bh=r.intersectObjects(pickables,false);if(bh.length&&bh[0].object.userData.id===S.sel){const el=+u.elev||0,pt=new T.Vector3();if(r.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-el),pt)){drag3={f:'move',id:S.sel,ox:pt.x-(u.x|0),oz:pt.z-(u.y|0),el};canvas.style.cursor='move'}}}}
       if(ptrs.size===2){drag3=null;const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
     canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
-      if(drag3&&ptrs.size===1){if(moved<4)return;const v=Math.round(Math.min(8,Math.max(drag3.f==='hgt'?.2:0,drag3.start-(e.clientY-drag3.y)*drag3.k))*10)/10;const u=S.units.get(drag3.id);if(u&&u[drag3.f]!==v){S.units.set(drag3.id,{...u,[drag3.f]:v});build();draw();showTip(drag3.f==='hgt'?'สูง '+v.toFixed(1):'ยกจากพื้น '+v.toFixed(1),e)}return}
+      if(drag3&&ptrs.size===1){if(moved<4)return;
+        if(drag3.f==='move'){const pt=new T.Vector3();if(!ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-drag3.el),pt))return;const u=S.units.get(drag3.id);if(!u)return;const w=Math.max(1,u.w|0||1),d=Math.max(1,u.h|0||1);
+          const nx=Math.min(dims.cols-w,Math.max(0,Math.round(pt.x-drag3.ox))),nz=Math.min(dims.rows-d,Math.max(0,Math.round(pt.z-drag3.oz)));
+          if(nx!==u.x||nz!==u.y){S.units.set(drag3.id,{...u,x:nx,y:nz});build();draw()}showTip('ช่อง '+colName(nx)+(nz+1),e);return}const v=Math.round(Math.min(8,Math.max(drag3.f==='hgt'?.2:0,drag3.start-(e.clientY-drag3.y)*drag3.k))*10)/10;const u=S.units.get(drag3.id);if(u&&u[drag3.f]!==v){S.units.set(drag3.id,{...u,[drag3.f]:v});build();draw();showTip(drag3.f==='hgt'?'สูง '+v.toFixed(1):'ยกจากพื้น '+v.toFixed(1),e)}return}
       if(ptrs.size===1){st.theta-=dx*.008;st.phi=Math.min(1.45,Math.max(.2,st.phi-dy*.006));draw()}
       else if(ptrs.size===2){const [a,b]=[...ptrs.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){st.dist=Math.min(60,Math.max(2,st.dist*pinch/nd))}pinch=nd;draw()}});
     const up=e=>{const was=ptrs.size;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;canvas.style.cursor='';hideTip();
-      if(drag3){const d=drag3;drag3=null;if(moved>=4){const u=S.units.get(d.id);if(u)setDim(d.id,d.f,u[d.f]);render();return}}
+      if(drag3){const d=drag3;drag3=null;if(moved>=4){const u=S.units.get(d.id);if(u){if(d.f==='move')safe(api.update('units',d.id,{x:u.x,y:u.y}),'ย้าย '+u.code+' ไปช่อง '+colName(u.x)+(u.y+1));else setDim(d.id,d.f,u[d.f])}render();return}}
       if(was===1&&moved<7&&e.type==='pointerup')tap(e)};
     canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
     canvas.addEventListener('wheel',e=>{e.preventDefault();st.dist=Math.min(60,Math.max(2,st.dist*(1+e.deltaY*.0012)));draw()},{passive:false});
