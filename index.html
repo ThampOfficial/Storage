@@ -121,6 +121,14 @@ header.top>.btn:hover{opacity:.7;background:none}
 .unit .chips{display:flex;flex-wrap:wrap;align-items:center;gap:3px;min-height:0;overflow:hidden}
 .unit .chips em{font-style:normal;font-size:10px;font-weight:600;color:currentColor;opacity:.55;margin-right:1px}
 .unit .chips.on{padding-bottom:3px;margin-bottom:1px;border-bottom:1px dashed color-mix(in srgb,currentColor 25%,transparent)}
+.vseg{display:inline-flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.vseg button{border:0;background:none;padding:5px 14px;border-radius:7px;font-size:14px;font-weight:600;color:var(--fg);cursor:pointer}
+.vseg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+:root[data-theme="dark"] .vseg button[aria-pressed="true"]{background:#636366}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .vseg button[aria-pressed="true"]{background:#636366}}
+.scene3d{padding:0;height:min(62vh,540px);min-height:320px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center}
+.scene3d .c3d{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.scene3d .c3d:active{cursor:grabbing}
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
 .seg label{flex:1;margin:0;padding:0}
 .seg input{position:absolute;opacity:0;pointer-events:none}
@@ -261,7 +269,7 @@ mark{background:color-mix(in srgb,var(--hit) 55%,transparent);color:inherit;bord
 
 <script>
 const KINDS={rack:'ชั้นวาง',box:'กล่อง',cabinet:'ตู้',drawer:'ลิ้นชัก',bag:'ถุง/กระเป๋า',other:'อื่นๆ'};
-const S={rooms:new Map(),units:new Map(),items:new Map(),room:null,sel:null,q:'',loaded:{rooms:false,units:false,items:false}};
+const S={view:(()=>{try{return localStorage.getItem('storage-map-view')||'2d'}catch(e){return'2d'}})(),rooms:new Map(),units:new Map(),items:new Map(),room:null,sel:null,q:'',loaded:{rooms:false,units:false,items:false}};
 let db=null, mode='loading', assetsNs=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -359,7 +367,7 @@ function render(){
   if(S.room&&!S.rooms.has(S.room))S.room=null;
   if(!S.room){const f=roomsSorted()[0];S.room=f?f[0]:null}
   if(S.sel&&!S.units.has(S.sel))S.sel=null;
-  renderTabs();renderRoom();renderPanel();renderResults();
+  renderTabs();renderRoom();afterRoom();renderPanel();renderResults();
 }
 function matches(){
   const q=S.q.trim().toLowerCase();if(!q)return null;
@@ -398,17 +406,20 @@ function renderRoom(){
   }
   area.innerHTML=`
     <div class="room-bar"><div><h2>${esc(r.name)}</h2><div class="meta">ผัง ${cols}×${rows} ช่อง · ${tops.length} จุดเก็บ · ของ ${total} รายการ</div></div>
-      <div class="actions"><button class="btn sm${S.edit?' yellow':''}" data-act="toggleEdit" aria-pressed="${!!S.edit}">${S.edit?'✓ เสร็จ':'จัดผัง / ปรับขนาด'}</button><button class="btn sm" data-act="editRoom">แก้ไขห้อง</button><button class="btn sm primary" data-act="newUnit">+ ชั้นวาง / กล่อง</button></div></div>
-    ${S.edit?`<div class="editbar">โหมดจัดผัง: ลากเพื่อย้าย · ลากขอบขวา ขอบล่าง หรือมุมเพื่อปรับขนาด<button class="btn sm" data-act="toggleEdit">✓ เสร็จ</button></div>`:''}
+      <div class="actions"><div class="vseg" role="group" aria-label="มุมมอง"><button type="button" data-act="view2d" aria-pressed="${S.view!=='3d'}">2D</button><button type="button" data-act="view3d" aria-pressed="${S.view==='3d'}">3D</button></div>${S.view==='3d'?'':`<button class="btn sm${S.edit?' yellow':''}" data-act="toggleEdit" aria-pressed="${!!S.edit}">${S.edit?'✓ เสร็จ':'จัดผัง / ปรับขนาด'}</button>`}<button class="btn sm" data-act="editRoom">แก้ไขห้อง</button><button class="btn sm primary" data-act="newUnit">+ ชั้นวาง / กล่อง</button></div></div>
+    ${S.edit&&S.view!=='3d'?`<div class="editbar">โหมดจัดผัง: ลากเพื่อย้าย · ลากขอบขวา ขอบล่าง หรือมุมเพื่อปรับขนาด<button class="btn sm" data-act="toggleEdit">✓ เสร็จ</button></div>`:''}
+    ${S.view==='3d'?`<div class="plan scene3d" id="scene3d"><div class="empty">กำลังเตรียมมุมมอง 3D…</div></div>`:`
     <div class="plan"><div class="plan-grid">
       <div></div>
       <div class="axis" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({length:cols},(_,i)=>`<span>${colName(i)}</span>`).join('')}</div>
       <div class="axis rows" style="grid-template-rows:repeat(${rows},1fr)">${Array.from({length:rows},(_,i)=>`<span>${i+1}</span>`).join('')}</div>
       <div class="floor${S.edit?' editing':''}" id="floor" data-cols="${cols}" data-rows="${rows}" style="aspect-ratio:${cols}/${rows};background-size:${100/cols}% ${100/rows}%">${blocks}</div>
     </div></div>
-    <div class="hint">${S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'} · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง</div>`;
+`}
+    <div class="hint">${S.view==='3d'?'ลากเพื่อหมุน · ถ่างนิ้วหรือเลื่อนล้อเมาส์เพื่อซูม · แตะชิ้นไหนเพื่อดูข้างใน · ของที่ “วางบน” จะซ้อนอยู่ด้านบน ของที่ “อยู่ใน” เห็นเป็นชั้นในตู้โปร่ง':S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'}${S.view==='3d'?'':' · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง'}</div>`;
 }
 
+function afterRoom(){if(S.view==='3d'&&$('#scene3d'))V3.mount($('#scene3d'))}
 function renderPanel(){
   const p=$('#panel');
   if(mode==='loading'&&!S.rooms.size){p.innerHTML=`<h3>รายละเอียด</h3><div class="empty">รอข้อมูล…</div>`;return}
@@ -628,6 +639,7 @@ document.addEventListener('click',e=>{
   const a=t.closest('[data-act]');if(!a)return;
   const act=a.dataset.act;
   if(act==='settings')return settingsForm();
+  if(act==='view2d'||act==='view3d'){S.view=act==='view3d'?'3d':'2d';S.edit=false;try{localStorage.setItem('storage-map-view',S.view)}catch(e){}render();return}
   if(act==='toggleEdit'){S.edit=!S.edit;render();toast(S.edit?'เปิดโหมดจัดผัง':'ล็อกผังแล้ว');return}
   if(act==='newRoom')roomForm();
   else if(act==='editRoom')roomForm(S.room);
@@ -713,6 +725,103 @@ function loadSample(){
   I('u6','เอกสารภาษี 2025',1,'แฟ้มสีน้ำเงิน');I('u7','สมุดบัญชีเก่า',3);I('u8','สว่านไฟฟ้า',1);I('u8','ชุดไขควง',1);I('u9','ผ้าห่มฤดูหนาว',2);
   I('u11','เต็นท์ 2 คน',1);I('u15','หูฟัง',1);I('u16','ยาสามัญ',1,'กล่องยา');I('u12','ถุงนอน',2);
 }
+
+
+/* ---------- 3D view ---------- */
+const V3=(()=>{
+  let T=null,loading=null,renderer=null,scene=null,camera=null,canvas=null,ro=null,group=null,raf=0,roomKey=null;
+  const st={theta:-0.75,phi:0.92,dist:12,tx:5,ty:0.5,tz:3};
+  let pickables=[],disposables=[];
+  const H={rack:2.0,cabinet:1.4,drawer:0.9,box:0.6,bag:0.5,other:0.7};
+  const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const dark=()=>{const c=css('--surface').toLowerCase();return c&&c!=='#ffffff'&&c!=='#fff'};
+  function load(){
+    if(window.THREE){T=window.THREE;return Promise.resolve(T)}
+    if(loading)return loading;
+    loading=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';sc.onload=()=>{T=window.THREE;res(T)};sc.onerror=()=>{loading=null;rej(new Error('load'))};document.head.appendChild(sc)});
+    return loading;
+  }
+  function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!renderer||!canvas.isConnected)return;place();renderer.render(scene,camera)})}
+  function place(){const D=st.dist*(camera.aspect<1?Math.pow(camera.aspect,-.8):1),sp=Math.sin(st.phi),cp=Math.cos(st.phi);camera.position.set(st.tx+D*sp*Math.sin(st.theta),st.ty+D*cp,st.tz+D*sp*Math.cos(st.theta));camera.lookAt(st.tx,st.ty,st.tz)}
+  function resize(){if(!renderer||!canvas.parentNode)return;const el=canvas.parentNode,w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw()}
+  function label(text,on){
+    const c=document.createElement('canvas'),x=c.getContext('2d'),fs=34,font=`600 ${fs}px -apple-system,"SF Pro Text","Sukhumvit Set","Noto Sans Thai",sans-serif`;
+    x.font=font;const w=Math.ceil(x.measureText(text).width)+32;c.width=w;c.height=56;x.font=font;
+    x.fillStyle=on?'#007aff':(dark()?'rgba(44,44,46,.95)':'rgba(255,255,255,.95)');
+    const r=16;x.beginPath();x.moveTo(r,0);x.arcTo(w,0,w,56,r);x.arcTo(w,56,0,56,r);x.arcTo(0,56,0,0,r);x.arcTo(0,0,w,0,r);x.fill();
+    x.fillStyle=on?'#fff':(dark()?'#fff':'#1c1c1e');x.textBaseline='middle';x.fillText(text,16,30);
+    const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;const mat=new T.SpriteMaterial({map:tex,depthTest:false,transparent:true});
+    disposables.push(tex,mat);const sp=new T.Sprite(mat);const hh=0.36;sp.scale.set(hh*w/56,hh,1);sp.renderOrder=20;return sp;
+  }
+  function clear(){if(group){scene.remove(group)}for(const d of disposables)d.dispose&&d.dispose();disposables=[];pickables=[];group=new T.Group();scene.add(group)}
+  function build(){
+    clear();
+    const r=S.rooms.get(S.room);if(!r)return;
+    const cols=Math.max(2,r.cols|0||10),rows=Math.max(2,r.rows|0||6),dk=dark();
+    const m=matches(),chain=new Set(S.sel?[...ancestors(S.sel),S.sel]:[]);
+    // floor, grid, low walls
+    const fg=new T.PlaneGeometry(cols,rows),fm=new T.MeshLambertMaterial({color:dk?0x1c1c1e:0xf7f7f9});disposables.push(fg,fm);
+    const floor=new T.Mesh(fg,fm);floor.rotation.x=-Math.PI/2;floor.position.set(cols/2,0,rows/2);group.add(floor);
+    const pts=[];for(let i=0;i<=cols;i++)pts.push(i,0.002,0,i,0.002,rows);for(let k=0;k<=rows;k++)pts.push(0,0.002,k,cols,0.002,k);
+    const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(pts,3));const gm=new T.LineBasicMaterial({color:dk?0x3a3a3c:0xdedee3});disposables.push(gg,gm);group.add(new T.LineSegments(gg,gm));
+    const wm=new T.MeshLambertMaterial({color:dk?0x48484a:0xc7c7cc});disposables.push(wm);
+    for(const [w,d,x,z] of [[cols+.12,.06,cols/2,-.03],[cols+.12,.06,cols/2,rows+.03],[.06,rows,-.03,rows/2],[.06,rows,cols+.03,rows/2]]){const g=new T.BoxGeometry(w,.22,d);disposables.push(g);const mm=new T.Mesh(g,wm);mm.position.set(x,.11,z);group.add(mm)}
+    const furn=k=>k==='rack'||k==='cabinet'||k==='drawer';
+    function unit(id,x0,z0,w,d,y0,maxH,depth,showLabel){
+      const u=S.units.get(id);if(!u)return;
+      const kids=childrenOf(id),on=kids.filter(([,c])=>isOn(c)),inn=kids.filter(([,c])=>!isOn(c));
+      let h=(H[u.kind]||0.7)*(depth&&isOn(u)?0.75:1);if(maxH)h=Math.min(h,maxH);if(inn.length)h=Math.max(h,Math.min(maxH||9,0.35*inn.length+0.2));
+      const sel=S.sel===id,hit=m&&m.units.has(id),dim=m&&!subtreeHit(id,m),hollow=inn.length>0;
+      const base=furn(u.kind)?(dk?0x4a4a4e:0xd5d9e0):(dk?0x8a5a1f:0xf0b370),edge=furn(u.kind)?(dk?0x9a9aa0:0x8e8e93):(dk?0xffb35c:0xe08a1e);
+      const col=sel?0x007aff:hit?0xffcc00:base;
+      const g=new T.BoxGeometry(Math.max(.05,w-.08),h,Math.max(.05,d-.08));
+      const mat=new T.MeshLambertMaterial({color:col,transparent:hollow||dim,opacity:dim?.18:hollow?(sel?.32:.16):1,depthWrite:!(hollow||dim)});
+      const em=new T.LineBasicMaterial({color:sel?0x007aff:edge,transparent:dim,opacity:dim?.25:1});const eg=new T.EdgesGeometry(g);disposables.push(g,mat,em,eg);
+      const mesh=new T.Mesh(g,mat);mesh.position.set(x0+w/2,y0+h/2,z0+d/2);mesh.userData={id,depth,hollow};group.add(mesh);pickables.push(mesh);
+      const ln=new T.LineSegments(eg,em);ln.position.copy(mesh.position);group.add(ln);
+      if(showLabel){const sp=label(u.code,sel);sp.position.set(x0+w/2,y0+h+.28+(on.length?.0:0),z0+d/2);group.add(sp)}
+      // inside: shelves stacked bottom-up
+      if(inn.length){const lh=(h-.06)/inn.length,inChain=chain.has(id);inn.forEach(([cid],i)=>unit(cid,x0+.07,z0+.07,w-.14,d-.14,y0+.03+i*lh,lh*.9,depth+1,inChain||sel))}
+      // on top: share the top surface along the longer side
+      if(on.length){const n=on.length,alongX=w>=d;on.forEach(([cid],i)=>{const sw=alongX?w/n:w,sd=alongX?d:d/n;unit(cid,x0+(alongX?i*sw:0)+.04,z0+(alongX?0:i*sd)+.04,sw-.08,sd-.08,y0+h,0,depth+1,true)})}
+    }
+    for(const [id,u] of topUnits(S.room)){
+      const x=Math.min(Math.max(0,u.x|0),cols-1),z=Math.min(Math.max(0,u.y|0),rows-1),w=Math.max(1,Math.min(u.w|0||1,cols-x)),d=Math.max(1,Math.min(u.h|0||1,rows-z));
+      unit(id,x,z,w,d,0,0,0,true);
+    }
+    const key=S.room+':'+cols+'x'+rows;
+    if(roomKey!==key){roomKey=key;st.tx=cols/2;st.tz=rows/2;st.ty=.5;st.dist=Math.max(cols,rows)*1.25+2;st.theta=-0.75;st.phi=0.92}
+    scene.background=new T.Color(dk?0x1c1c1e:0xffffff);
+  }
+  function bind(){
+    const ptrs=new Map();let moved=0,pinch=0;
+    canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+    canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+      if(ptrs.size===1){st.theta-=dx*.008;st.phi=Math.min(1.45,Math.max(.2,st.phi-dy*.006));draw()}
+      else if(ptrs.size===2){const [a,b]=[...ptrs.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){st.dist=Math.min(60,Math.max(2,st.dist*pinch/nd))}pinch=nd;draw()}});
+    const up=e=>{const was=ptrs.size;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;if(was===1&&moved<7&&e.type==='pointerup')tap(e)};
+    canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+    canvas.addEventListener('wheel',e=>{e.preventDefault();st.dist=Math.min(60,Math.max(2,st.dist*(1+e.deltaY*.0012)));draw()},{passive:false});
+  }
+  function tap(e){
+    const rc=canvas.getBoundingClientRect(),v=new T.Vector2(((e.clientX-rc.left)/rc.width)*2-1,-((e.clientY-rc.top)/rc.height)*2+1);
+    const ray=new T.Raycaster();ray.setFromCamera(v,camera);const hits=ray.intersectObjects(pickables,false);
+    if(!hits.length)return;let best=hits[0];for(const h of hits){if(h.object.userData.depth>best.object.userData.depth)best=h}
+    pick(best.object.userData.id);
+  }
+  function mount(el){
+    load().then(()=>{
+      if(!renderer){renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));canvas=renderer.domElement;canvas.className='c3d';
+        scene=new T.Scene();camera=new T.PerspectiveCamera(38,1,.1,400);
+        scene.add(new T.HemisphereLight(0xffffff,0x8a8a99,.7));const dl=new T.DirectionalLight(0xffffff,.55);dl.position.set(-6,12,8);scene.add(dl);bind()}
+      if(!el.isConnected)return;
+      el.innerHTML='';el.appendChild(canvas);
+      if(ro)ro.disconnect();ro=new ResizeObserver(resize);ro.observe(el);
+      build();resize();draw();
+    }).catch(()=>{if(el.isConnected)el.innerHTML='<div class="empty">โหลดมุมมอง 3D ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วกด 3D อีกครั้ง</div>'});
+  }
+  return {mount};
+})();
 
 /* ---------- boot ---------- */
 render();
