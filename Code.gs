@@ -12,10 +12,10 @@ const PHOTO_FOLDER = 'แผนที่เก็บของ - รูป';
 
 const SHEETS = {
   rooms: ['id', 'name', 'cols', 'rows', 'order'],
-  units: ['id', 'roomId', 'parentId', 'code', 'kind', 'x', 'y', 'w', 'h', 'note', 'place'],
+  units: ['id', 'roomId', 'parentId', 'code', 'kind', 'x', 'y', 'w', 'h', 'note', 'place', 'hgt', 'elev'],
   items: ['id', 'unitId', 'name', 'qty', 'note', 'photoId', 'photoUrl', 'updatedAt']
 };
-const NUMBER_FIELDS = { cols: 1, rows: 1, order: 1, x: 1, y: 1, w: 1, h: 1, qty: 1 };
+const NUMBER_FIELDS = { cols: 1, rows: 1, order: 1, x: 1, y: 1, w: 1, h: 1, qty: 1, hgt: 1, elev: 1 };
 
 /** กดรันฟังก์ชันนี้ 1 ครั้งในหน้า Apps Script เพื่อสร้างแท็บและอนุญาตสิทธิ์ Google Drive */
 function setup() {
