@@ -295,7 +295,7 @@ function unitPath(id){const u=S.units.get(id);if(!u)return[];const out=[];const 
 const HDEF={rack:2.0,cabinet:1.4,drawer:0.9,box:0.6,bag:0.5,other:0.7};
 const hOf=u=>u&&+u.hgt>0?+u.hgt:(HDEF[u&&u.kind]||0.7);
 const dimTimers={};
-function nudge(id,f,d){const u=S.units.get(id);if(!u)return;const cur=f==='hgt'?hOf(u):(+u.elev||0);const v=Math.round(Math.min(8,Math.max(f==='hgt'?0.2:0,cur+d))*10)/10;setDim(id,f,v);render()}
+function nudge(id,f,d){const u=S.units.get(id);if(!u)return;const cur=f==='hgt'?hOf(u):(+u.elev||(u.parentId&&typeof V3!=='undefined'&&V3.off(id))||0);const v=Math.round(Math.min(8,Math.max(f==='hgt'?0.2:0,cur+d))*10)/10;setDim(id,f,v);render()}
 function setDim(id,f,v){const u=S.units.get(id);if(!u)return;S.units.set(id,{...u,[f]:v});clearTimeout(dimTimers[id+f]);dimTimers[id+f]=setTimeout(()=>{const x=S.units.get(id);if(x)safe(api.update('units',id,{[f]:x[f]}))},450)}
 const isOn=u=>!!u&&u.place==='on'&&!!u.parentId;
 function unitPathL(id){const u=S.units.get(id);if(!u)return[];const out=[];const r=S.rooms.get(roomOf(u));if(r)out.push(r.name);for(const a of [...ancestors(id),id]){const x=S.units.get(a);out.push(x.code+(isOn(x)?' (วางบน)':''))}return out}
@@ -426,7 +426,7 @@ function renderRoom(){
       <div class="floor${S.edit?' editing':''}" id="floor" data-cols="${cols}" data-rows="${rows}" style="aspect-ratio:${cols}/${rows};background-size:${100/cols}% ${100/rows}%">${blocks}</div>
     </div></div>
 `}
-    <div class="hint">${S.view==='3d'?'ลากเพื่อหมุน · ถ่างนิ้วหรือเลื่อนล้อเมาส์เพื่อซูม · แตะชิ้นไหนเพื่อดูข้างใน · ชิ้นที่เลือก: ลากตัวมัน = ย้ายตำแหน่ง, ลากลูกศรฟ้า = ความสูง, ลากลูกศรเขียว = ยกจากพื้น · ของที่ “วางบน” จะซ้อนอยู่ด้านบน ของที่ “อยู่ใน” เห็นเป็นชั้นในตู้โปร่ง':S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'}${S.view==='3d'?'':' · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง'}</div>`;
+    <div class="hint">${S.view==='3d'?'ลากเพื่อหมุน · ถ่างนิ้วหรือเลื่อนล้อเมาส์เพื่อซูม · แตะชิ้นไหนเพื่อดูข้างใน · ชิ้นที่เลือก: ลากตัวมัน = ย้ายตำแหน่ง, ลากลูกศรฟ้า = ความสูง, ลากลูกศรเขียว = ยกขึ้นลง (ของในตู้ลากตัวมันขึ้นลงได้เลย) · ของที่ “วางบน” จะซ้อนอยู่ด้านบน ของที่ “อยู่ใน” เห็นเป็นชั้นในตู้โปร่ง':S.edit?'กด “✓ เสร็จ” เมื่อจัดเสร็จ ผังจะล็อกไม่ให้เลื่อนโดยไม่ตั้งใจ':'ผังล็อกอยู่ กด “จัดผัง / ปรับขนาด” เพื่อย้ายหรือปรับขนาด'}${S.view==='3d'?'':' · แตะกล่องเพื่อดูของข้างใน · ตัวอักษร/ตัวเลขรอบผังคือพิกัดช่อง'}</div>`;
 }
 
 function afterRoom(){if(S.view==='3d'&&$('#scene3d'))V3.mount($('#scene3d'))}
@@ -451,7 +451,7 @@ function renderPanel(){
     <div class="path">${path.map((s,i)=>`${i?'<span>›</span>':''}<b>${esc(s)}</b>`).join('')}${ref?`<span>· ช่อง ${ref}</span>`:''}</div>
     ${u.note?`<div class="sub" style="font-size:14px">${esc(u.note)}</div>`:''}
     <div class="actions"><button class="btn sm" data-act="editUnit">แก้ไข / ย้ายไปที่อื่น</button><button class="btn sm" data-act="newChild">+ ใส่ข้างใน</button><button class="btn sm" data-act="newOnTop">+ วางบน</button>${parent?`<button class="btn sm" data-pick="${u.parentId}">ดู ${esc(parent.code)}</button>`:''}<button class="btn sm danger" data-act="delUnit">ลบ</button></div>
-    <div class="dims"><div class="dim"><span>ความสูง</span><div class="step"><button type="button" data-act="dimdec" data-f="hgt" aria-label="ลดความสูง">−</button><span class="v">${hOf(u).toFixed(1)}</span><button type="button" data-act="diminc" data-f="hgt" aria-label="เพิ่มความสูง">+</button></div>${+u.hgt>0?'':'<small>อัตโนมัติ</small>'}</div>${u.parentId?'':`<div class="dim"><span>ยกจากพื้น</span><div class="step"><button type="button" data-act="dimdec" data-f="elev" aria-label="ลดระดับ">−</button><span class="v">${(+u.elev||0).toFixed(1)}</span><button type="button" data-act="diminc" data-f="elev" aria-label="ยกขึ้น">+</button></div></div>`}<div class="dimnote">หน่วยเท่าความกว้าง 1 ช่องในผัง · ลากในมุมมอง 3D ได้ด้วย</div></div>
+    <div class="dims"><div class="dim"><span>ความสูง</span><div class="step"><button type="button" data-act="dimdec" data-f="hgt" aria-label="ลดความสูง">−</button><span class="v">${hOf(u).toFixed(1)}</span><button type="button" data-act="diminc" data-f="hgt" aria-label="เพิ่มความสูง">+</button></div>${+u.hgt>0?'':'<small>อัตโนมัติ</small>'}</div>${u.parentId&&isOn(u)?'':`<div class="dim"><span>${u.parentId?'สูงจากก้นตู้':'ยกจากพื้น'}</span><div class="step"><button type="button" data-act="dimdec" data-f="elev" aria-label="ลดระดับ">−</button><span class="v">${(+u.elev||0).toFixed(1)}</span><button type="button" data-act="diminc" data-f="elev" aria-label="ยกขึ้น">+</button></div>${u.parentId&&!(+u.elev>0)?'<small>เรียงอัตโนมัติ</small>':''}</div>`}<div class="dimnote">หน่วยเท่าความกว้าง 1 ช่องในผัง · ลากในมุมมอง 3D ได้ด้วย</div></div>
     ${kidsSection(kids.filter(([,c])=>isOn(c)),'วางอยู่บน '+esc(u.code))}${kidsSection(kids.filter(([,c])=>!isOn(c)),'อยู่ใน '+esc(u.code))}
     <div><h3>ของใน ${esc(u.code)} (${its.length})</h3>
       <form class="quick" id="quickAdd" style="margin:8px 0"><input id="quickName" placeholder="ชื่อของ" autocomplete="off" aria-label="ชื่อของ"><input id="quickQty" class="qn" type="number" min="1" value="1" inputmode="numeric" aria-label="จำนวน"><button class="btn" type="button" data-act="newItemFull" aria-label="เพิ่มพร้อมรูป" title="เพิ่มพร้อมรูป">${CAM}</button><button class="btn yellow" type="submit">เพิ่ม</button></form>
@@ -743,7 +743,7 @@ function loadSample(){
 const V3=(()=>{
   let T=null,loading=null,renderer=null,scene=null,camera=null,canvas=null,ro=null,group=null,raf=0,roomKey=null;
   const st={theta:-0.75,phi:0.92,dist:12,tx:5,ty:0.5,tz:3};
-  let pickables=[],disposables=[],handles=[],selInfo=null,drag3=null,dims={cols:10,rows:6};
+  let pickables=[],disposables=[],handles=[],selInfo=null,drag3=null,dims={cols:10,rows:6},offMap={};
   const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const dark=()=>{const c=css('--surface').toLowerCase();return c&&c!=='#ffffff'&&c!=='#fff'};
   function load(){
@@ -764,7 +764,7 @@ const V3=(()=>{
     const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;const mat=new T.SpriteMaterial({map:tex,depthTest:false,transparent:true});
     disposables.push(tex,mat);const sp=new T.Sprite(mat);const hh=0.36;sp.scale.set(hh*w/56,hh,1);sp.renderOrder=20;return sp;
   }
-  function clear(){if(group){scene.remove(group)}for(const d of disposables)d.dispose&&d.dispose();disposables=[];pickables=[];handles=[];selInfo=null;group=new T.Group();scene.add(group)}
+  function clear(){if(group){scene.remove(group)}for(const d of disposables)d.dispose&&d.dispose();disposables=[];pickables=[];handles=[];selInfo=null;offMap={};group=new T.Group();scene.add(group)}
   function build(){
     clear();
     const r=S.rooms.get(S.room);if(!r)return;
@@ -781,7 +781,8 @@ const V3=(()=>{
     function unit(id,x0,z0,w,d,y0,maxH,depth,showLabel){
       const u=S.units.get(id);if(!u)return;
       const kids=childrenOf(id),on=kids.filter(([,c])=>isOn(c)),inn=kids.filter(([,c])=>!isOn(c));
-      const inH=inn.map(([cid])=>hOf(S.units.get(cid)));let h=hOf(u);if(inn.length)h=Math.max(h,inH.reduce((a,b)=>a+b,0)+.04*(inn.length+1));
+      const inH=inn.map(([cid])=>hOf(S.units.get(cid))),offs=[];{let yy=.04;inn.forEach(([cid],i)=>{const ev=+S.units.get(cid).elev||0;if(ev>0)offs.push(ev);else{offs.push(yy);yy+=inH[i]+.04}offMap[cid]=offs[i]})}
+      let h=hOf(u);if(inn.length)h=Math.max(h,Math.max(...inn.map((_,i)=>offs[i]+inH[i]))+.04);
       const sel=S.sel===id,hit=m&&m.units.has(id),dim=m&&!subtreeHit(id,m),hollow=inn.length>0;
       const base=furn(u.kind)?(dk?0x4a4a4e:0xd5d9e0):(dk?0x8a5a1f:0xf0b370),edge=furn(u.kind)?(dk?0x9a9aa0:0x8e8e93):(dk?0xffb35c:0xe08a1e);
       const col=sel?0x007aff:hit?0xffcc00:base;
@@ -789,11 +790,11 @@ const V3=(()=>{
       const mat=new T.MeshLambertMaterial({color:col,transparent:hollow||dim,opacity:dim?.18:hollow?(sel?.32:.16):1,depthWrite:!(hollow||dim)});
       const em=new T.LineBasicMaterial({color:sel?0x007aff:edge,transparent:dim,opacity:dim?.25:1});const eg=new T.EdgesGeometry(g);disposables.push(g,mat,em,eg);
       const mesh=new T.Mesh(g,mat);mesh.position.set(x0+w/2,y0+h/2,z0+d/2);mesh.userData={id,depth,hollow};group.add(mesh);pickables.push(mesh);
-      if(sel)selInfo={id,top:y0+h,cx:x0+w/2,cz:z0+d/2,depth,x1:x0+w,y0,h};
+      if(sel)selInfo={id,top:y0+h,cx:x0+w/2,cz:z0+d/2,depth,x1:x0+w,y0,h,inner:depth>0&&!isOn(u)};
       const ln=new T.LineSegments(eg,em);ln.position.copy(mesh.position);group.add(ln);
       if(showLabel){const sp=label(u.code,sel);sp.position.set(x0+w/2,y0+h+.28+(on.length?.0:0),z0+d/2);group.add(sp)}
       // inside: shelves stacked bottom-up
-      if(inn.length){const inChain=chain.has(id);let yy=y0+.04;inn.forEach(([cid],i)=>{unit(cid,x0+.07,z0+.07,w-.14,d-.14,yy,0,depth+1,inChain||sel);yy+=inH[i]+.04})}
+      if(inn.length){const inChain=chain.has(id);inn.forEach(([cid],i)=>unit(cid,x0+.07,z0+.07,w-.14,d-.14,y0+offs[i],0,depth+1,inChain||sel))}
       // on top: share the top surface along the longer side
       if(on.length){const n=on.length,alongX=w>=d;on.forEach(([cid],i)=>{const sw=alongX?w/n:w,sd=alongX?d:d/n;unit(cid,x0+(alongX?i*sw:0)+.04,z0+(alongX?0:i*sd)+.04,sw-.08,sd-.08,y0+h,0,depth+1,true)})}
     }
@@ -804,7 +805,7 @@ const V3=(()=>{
     if(selInfo){const cg=new T.ConeGeometry(.2,.38,24),cm=new T.MeshBasicMaterial({color:0x007aff,depthTest:false});disposables.push(cg,cm);
       const cone=new T.Mesh(cg,cm);cone.position.set(selInfo.cx,selInfo.top+1.05,selInfo.cz);cone.renderOrder=30;cone.userData={handle:'hgt',id:selInfo.id};group.add(cone);handles.push(cone);
       const sg=new T.CylinderGeometry(.035,.035,.5,10);disposables.push(sg);const stem=new T.Mesh(sg,cm);stem.position.set(selInfo.cx,selInfo.top+.62,selInfo.cz);stem.renderOrder=30;stem.userData={handle:'hgt',id:selInfo.id};group.add(stem);handles.push(stem);
-      if(selInfo.depth===0){const lm=new T.MeshBasicMaterial({color:0x34c759,depthTest:false}),g1=new T.ConeGeometry(.15,.28,20),g2=new T.ConeGeometry(.15,.28,20);disposables.push(lm,g1,g2);
+      if(selInfo.depth===0||selInfo.inner){const lm=new T.MeshBasicMaterial({color:0x34c759,depthTest:false}),g1=new T.ConeGeometry(.15,.28,20),g2=new T.ConeGeometry(.15,.28,20);disposables.push(lm,g1,g2);
         const lx=selInfo.x1+.32,ly=selInfo.y0+Math.min(selInfo.h/2,.6);const a=new T.Mesh(g1,lm),b=new T.Mesh(g2,lm);b.rotation.z=Math.PI;a.position.set(lx,ly+.18,selInfo.cz);b.position.set(lx,ly-.18,selInfo.cz);
         for(const m of [a,b]){m.renderOrder=30;m.userData={handle:'elev',id:selInfo.id};group.add(m);handles.push(m)}}}
     const key=S.room+':'+cols+'x'+rows;
@@ -817,14 +818,15 @@ const V3=(()=>{
     const ptrs=new Map();let moved=0,pinch=0;
     canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;drag3=null;
       if(ptrs.size===1&&S.sel){const r=ray(e);const hh=r.intersectObjects(handles,false);const u=S.units.get(S.sel);
-        if(hh.length&&u){const f=hh[0].object.userData.handle;drag3={f,id:S.sel,start:f==='hgt'?hOf(u):(+u.elev||0),y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}
+        if(hh.length&&u){const f=hh[0].object.userData.handle;drag3={f,id:S.sel,start:f==='hgt'?hOf(u):(+u.elev||(u.parentId?offMap[S.sel]||0:0)),y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}
+        else if(u&&u.parentId&&!isOn(u)){const bh=r.intersectObjects(pickables,false);if(bh.some(h=>h.object.userData.id===S.sel)){drag3={f:'elev',id:S.sel,start:+u.elev||offMap[S.sel]||0,y:e.clientY,k:perPx()};canvas.style.cursor='ns-resize'}}
         else if(u&&!u.parentId){const bh=r.intersectObjects(pickables,false);if(bh.length&&bh[0].object.userData.id===S.sel){const el=+u.elev||0,pt=new T.Vector3();if(r.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-el),pt)){drag3={f:'move',id:S.sel,ox:pt.x-(u.x|0),oz:pt.z-(u.y|0),el};canvas.style.cursor='move'}}}}
       if(ptrs.size===2){drag3=null;const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
     canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
       if(drag3&&ptrs.size===1){if(moved<4)return;
         if(drag3.f==='move'){const pt=new T.Vector3();if(!ray(e).ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-drag3.el),pt))return;const u=S.units.get(drag3.id);if(!u)return;const w=Math.max(1,u.w|0||1),d=Math.max(1,u.h|0||1);
           const nx=Math.min(dims.cols-w,Math.max(0,Math.round(pt.x-drag3.ox))),nz=Math.min(dims.rows-d,Math.max(0,Math.round(pt.z-drag3.oz)));
-          if(nx!==u.x||nz!==u.y){S.units.set(drag3.id,{...u,x:nx,y:nz});build();draw()}showTip('ช่อง '+colName(nx)+(nz+1),e);return}const v=Math.round(Math.min(8,Math.max(drag3.f==='hgt'?.2:0,drag3.start-(e.clientY-drag3.y)*drag3.k))*10)/10;const u=S.units.get(drag3.id);if(u&&u[drag3.f]!==v){S.units.set(drag3.id,{...u,[drag3.f]:v});build();draw();showTip(drag3.f==='hgt'?'สูง '+v.toFixed(1):'ยกจากพื้น '+v.toFixed(1),e)}return}
+          if(nx!==u.x||nz!==u.y){S.units.set(drag3.id,{...u,x:nx,y:nz});build();draw()}showTip('ช่อง '+colName(nx)+(nz+1),e);return}const v=Math.round(Math.min(8,Math.max(drag3.f==='hgt'?.2:0,drag3.start-(e.clientY-drag3.y)*drag3.k))*10)/10;const u=S.units.get(drag3.id);if(u&&u[drag3.f]!==v){S.units.set(drag3.id,{...u,[drag3.f]:v});build();draw();showTip(drag3.f==='hgt'?'สูง '+v.toFixed(1):(u.parentId?'สูงจากก้นตู้ ':'ยกจากพื้น ')+v.toFixed(1),e)}return}
       if(ptrs.size===1){st.theta-=dx*.008;st.phi=Math.min(1.45,Math.max(.2,st.phi-dy*.006));draw()}
       else if(ptrs.size===2){const [a,b]=[...ptrs.values()],nd=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){st.dist=Math.min(60,Math.max(2,st.dist*pinch/nd))}pinch=nd;draw()}});
     const up=e=>{const was=ptrs.size;ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;canvas.style.cursor='';hideTip();
@@ -853,7 +855,7 @@ const V3=(()=>{
       build();resize();draw();
     }).catch(()=>{if(el.isConnected)el.innerHTML='<div class="empty">โหลดมุมมอง 3D ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วกด 3D อีกครั้ง</div>'});
   }
-  return {mount};
+  return {mount,off:id=>offMap[id]};
 })();
 
 /* ---------- boot ---------- */
